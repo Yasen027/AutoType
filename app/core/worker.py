@@ -21,7 +21,10 @@ class TypingWorker(QThread):
         interval: float,
         delay: int = 5,
         protect_window: bool = True,
-        own_window: int = 0
+        own_window: int = 0,
+        *,
+        match_indentation: bool = False,
+        match_brackets: bool = False
     ) -> None:
 
         super().__init__()
@@ -32,6 +35,8 @@ class TypingWorker(QThread):
 
         self.protect_window = protect_window
         self.own_window = own_window
+        self.match_indentation = match_indentation
+        self.match_brackets = match_brackets
 
         self.engine = TypingEngine()
         self.typing_started = Event()
@@ -66,7 +71,9 @@ class TypingWorker(QThread):
                 text=self.text,
                 interval=self.interval,
                 on_progress=self.report_progress,
-                guard=guard if self.protect_window else None
+                guard=guard if self.protect_window else None,
+                match_indentation=self.match_indentation,
+                match_brackets=self.match_brackets
             )
 
             if completed:

@@ -1,6 +1,7 @@
 
 from threading import Event
 from collections.abc import Callable
+from typing import Protocol, cast
 
 import pyautogui
 
@@ -14,6 +15,22 @@ def normalize_text(text: str) -> str:
         .replace("\r", "\n")
         .replace("\t", "    ")
     )
+
+
+class _Hotkey(Protocol):
+    def __call__(self, *keys: str, _pause: bool) -> None: ...
+
+
+def _hotkey_without_pause(*keys: str) -> None:
+    # The PyAutoGUI runtime supports this argument, but its hotkey stub omits it.
+    hotkey = cast(_Hotkey, pyautogui.hotkey)
+    hotkey(*keys, _pause=False)
+
+
+def check_target(guard: WindowGuard | None) -> None:
+    pyautogui.failSafeCheck()
+    if guard is not None and not guard.is_valid():
+        raise RuntimeError("目标窗口发生变化，已停止输入")
 
 
 class TypingEngine:
@@ -33,7 +50,10 @@ class TypingEngine:
         text: str,
         interval: float = 0.1,
         on_progress: Callable[[int, int], None] | None = None,
-        guard: WindowGuard | None = None
+        guard: WindowGuard | None = None,
+        *,
+        match_indentation: bool = False,
+        match_brackets: bool = False
     ) -> bool:
 
         text = normalize_text(text)
@@ -41,7 +61,7 @@ class TypingEngine:
         self.sent_count = 0
         self.total_count = len(text)
 
-        for char in text:
+        for index, char in enumerate(text):
 
             # 检查停止状态
             if self.stop_event.is_set():
@@ -56,21 +76,31 @@ class TypingEngine:
             if self.stop_event.is_set():
                 return False
 
-            # 鼠标紧急停止保护
-            pyautogui.failSafeCheck()
+            check_target(guard)
 
-            # 检查目标窗口是否改变
-            if guard is not None:
-                if not guard.is_valid():
-                    raise RuntimeError(
-                        "目标窗口发生变化，已停止输入"
-                    )
+            if match_brackets and index == 0:
+                # 将后续输入和删除限制在原有内容之后。
+                _hotkey_without_pause("ctrl", "end")
 
-            # 输入字符
+            # 新行的第一个原文字符替换编辑器自动补出的缩进。
+            if match_indentation and index > 0 and text[index - 1] == "\n":
+                _hotkey_without_pause("shift", "home")
+
             if char == "\n":
                 pyautogui.press("enter")
+                if match_indentation and index + 1 == self.total_count:
+                    if self.stop_event.is_set():
+                        return False
+                    check_target(guard)
+                    _hotkey_without_pause("shift", "home")
+                    # 先写临时字符，避免空选区上退格时删掉换行。
+                    type_unicode("x")
+                    pyautogui.press("backspace", _pause=False)
             else:
                 type_unicode(char)
+                if match_brackets and char in "{(（" and not self.stop_event.is_set():
+                    check_target(guard)
+                    pyautogui.press("delete", _pause=False)
 
             # 更新已发送字符数量
             self.sent_count += 1

@@ -214,6 +214,16 @@ class MainWindow(QWidget):
 
         layout.addWidget(self.protect_window)
 
+        self.match_indentation = QCheckBox("兼容编辑器自动缩进")
+        self.match_indentation.setToolTip("用原文的行首缩进覆盖编辑器在换行后自动添加的缩进。")
+        layout.addWidget(self.match_indentation)
+
+        self.match_brackets = QCheckBox("兼容括号自动补全（从文末输入）")
+        self.match_brackets.setToolTip(
+            "用 Ctrl+End 跳到文末后逐字输入。键入 {、( 或 （ 后清理编辑器补出的右括号。"
+        )
+        layout.addWidget(self.match_brackets)
+
         # =====================
         # 进度卡片
         # =====================
@@ -721,13 +731,17 @@ class MainWindow(QWidget):
         self.interval.setEnabled(False)
         self.delay.setEnabled(False)
         self.protect_window.setEnabled(False)
+        self.match_indentation.setEnabled(False)
+        self.match_brackets.setEnabled(False)
 
         self.worker = TypingWorker(
             text=text,
             interval=interval,
             delay=delay,
             protect_window=self.protect_window.isChecked(),
-            own_window=int(self.winId())
+            own_window=int(self.winId()),
+            match_indentation=self.match_indentation.isChecked(),
+            match_brackets=self.match_brackets.isChecked()
         )
 
         self.worker.status.connect(
@@ -812,6 +826,8 @@ class MainWindow(QWidget):
         self.interval.setEnabled(True)
         self.delay.setEnabled(True)
         self.protect_window.setEnabled(True)
+        self.match_indentation.setEnabled(True)
+        self.match_brackets.setEnabled(True)
 
         if self.worker is not None:
 
