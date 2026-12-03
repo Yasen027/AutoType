@@ -1,0 +1,16 @@
+# Python
+.venv/
+.venv_backup/
+__pycache__/
+*.pyc
+
+# PyInstaller
+build/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# Test
+.pytest_cache/
