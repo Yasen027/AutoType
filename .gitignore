@@ -14,3 +14,5 @@ dist/
 
 # Test
 .pytest_cache/
+
+tests/
